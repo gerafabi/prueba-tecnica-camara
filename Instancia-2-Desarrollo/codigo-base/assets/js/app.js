@@ -13,7 +13,10 @@ document.addEventListener('DOMContentLoaded', function () {
 async function loadSolicitudes() {
     showLoading(true);
     try {
-        const response = await fetch(API_URL);
+        const estado = document.getElementById('filterEstado').value;
+        const prioridad = document.getElementById('filterPrioridad').value;
+        const url = `${API_URL}?estado=${encodeURIComponent(estado)}&prioridad=${encodeURIComponent(prioridad)}`;
+        const response = await fetch(url);
         const result = await response.json();
         if (result.success) {
             displaySolicitudes(result.data);
@@ -110,7 +113,7 @@ async function saveSolicitud() {
     }
 }
 
-function createSolicitud(form) {
+async function createSolicitud(form) {
     const formData = new FormData(form);
     const response = await fetch(API_URL, { method: 'POST', body: formData });
     const result = await response.json();

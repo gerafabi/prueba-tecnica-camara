@@ -9,8 +9,26 @@ class Solicitud {
     }
 
     public function getAll($filters = []) {
-        $sql = 'SELECT * FROM solicitudes ORDER BY created_at DESC';
-        $stmt = $this->db->query($sql);
+        $sql = 'SELECT * FROM solicitudes';
+        $where = [];
+        $params = [];
+
+        if (!empty($filters['estado'])) {
+            $where[] = 'estado = ?';
+            $params[] = $filters['estado'];
+        }
+
+        if (!empty($filters['prioridad'])) {
+            $where[] = 'prioridad = ?';
+            $params[] = $filters['prioridad'];
+        }
+
+        if (!empty($where)) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+
+        $sql .= " ORDER BY FIELD(prioridad, 'alta', 'media', 'baja') ASC, created_at ASC";
+        $stmt = $this->db->query($sql, $params);
         return $stmt->fetchAll();
     }
 
@@ -45,8 +63,8 @@ class Solicitud {
             $data['prioridad'],
             $id
         ];
-        $stmt = $this->db->query($sql, $params);
-        return $stmt->rowCount() > 0;
+        $this->db->query($sql, $params);
+        return true;
     }
 
     public function delete($id) {
@@ -55,11 +73,11 @@ class Solicitud {
     }
 
     public function cambiarEstado($id, $nuevoEstado) {
-        $stmt = $this->db->query(
+        $this->db->query(
             'UPDATE solicitudes SET estado = ? WHERE id = ?',
             [$nuevoEstado, $id]
         );
-        return $stmt->rowCount() > 0;
+        return true;
     }
 
     public function validate($data) {

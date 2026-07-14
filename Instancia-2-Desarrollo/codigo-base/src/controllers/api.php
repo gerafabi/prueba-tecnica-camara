@@ -60,7 +60,7 @@ class SolicitudAPI {
             }
         } catch (Exception $e) {
             $this->sendError('Error del servidor: ' . $e->getMessage(), 500);
-
+        }
     }
 
     private function getAll() {
@@ -94,8 +94,13 @@ class SolicitudAPI {
 
     private function update($id) {
         $data = $this->getInputData();
-        if (!$this->solicitud->getById($id)) {
+        $existente = $this->solicitud->getById($id);
+        if (!$existente) {
             $this->sendError('Solicitud no encontrada', 404);
+            return;
+        }
+        if ($existente['estado'] !== 'pendiente') {
+            $this->sendError('Solo se pueden editar solicitudes en estado pendiente', 400);
             return;
         }
         $errors = $this->solicitud->validate($data);
@@ -112,11 +117,20 @@ class SolicitudAPI {
     }
 
     private function delete($id) {
+        $existente = $this->solicitud->getById($id);
+        if (!$existente) {
+            $this->sendError('Solicitud no encontrada', 404);
+            return;
+        }
+        if ($existente['estado'] !== 'pendiente') {
+            $this->sendError('Solo se pueden eliminar solicitudes en estado pendiente', 400);
+            return;
+        }
         $ok = $this->solicitud->delete($id);
         if ($ok) {
             $this->sendResponse(['message' => 'Solicitud eliminada']);
         } else {
-            $this->sendError('Solicitud no encontrada', 404);
+            $this->sendError('Error al eliminar la solicitud', 500);
         }
     }
 
@@ -126,11 +140,33 @@ class SolicitudAPI {
             $this->sendError('Estado requerido', 400);
             return;
         }
-        $ok = $this->solicitud->cambiarEstado($id, $data['estado']);
+        
+        $existente = $this->solicitud->getById($id);
+        if (!$existente) {
+            $this->sendError('Solicitud no encontrada', 404);
+            return;
+        }
+        
+        $estadoActual = $existente['estado'];
+        $nuevoEstado = $data['estado'];
+        
+        $valido = false;
+        if ($estadoActual === 'pendiente' && $nuevoEstado === 'en_proceso') {
+            $valido = true;
+        } elseif ($estadoActual === 'en_proceso' && ($nuevoEstado === 'resuelta' || $nuevoEstado === 'rechazada')) {
+            $valido = true;
+        }
+        
+        if (!$valido) {
+            $this->sendError("Transición de estado no permitida de '$estadoActual' a '$nuevoEstado'", 400);
+            return;
+        }
+        
+        $ok = $this->solicitud->cambiarEstado($id, $nuevoEstado);
         if ($ok) {
             $this->sendResponse(['message' => 'Estado actualizado']);
         } else {
-            $this->sendError('No se pudo cambiar el estado', 400);
+            $this->sendError('No se pudo cambiar el estado', 500);
         }
     }
 
